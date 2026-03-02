@@ -1,0 +1,910 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Attendance System — Admin / Teacher / Student (Demo)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+:root{
+  --bg:#071028; --card:#0b1220; --muted:#94a3b8; --accent:#06b6d4; --success:#10b981; --danger:#ef4444; --glass: rgba(255,255,255,0.03);
+  --maxw:1100px;
+}
+*{box-sizing:border-box;}
+body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial;margin:0;background:linear-gradient(180deg,#071028 0%, #071827 100%);color:#e6eef6;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
+.hidden{display:none;}
+.app{width:100%;max-width:var(--maxw);}
+.card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6);}
+.grid{display:grid;grid-template-columns:260px 1fr;gap:16px;}
+nav{min-height:60vh;}
+.nav-list{list-style:none;padding:8px;margin:0;}
+.nav-list li{margin:6px 0;}
+.nav-btn{display:block;padding:10px 12px;border-radius:8px;color:var(--muted);text-decoration:none;cursor:pointer;}
+.nav-btn.active{background:var(--glass);color:#fff;}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;}
+input[type=text],select,input[type=date],input[type=password],textarea{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;}
+select[multiple]{height:120px;}
+button{background:var(--accent);border:none;color:#042022;padding:10px 12px;border-radius:8px;cursor:pointer;}
+.btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted);padding:8px 10px;border-radius:8px;cursor:pointer;}
+table{width:100%;border-collapse:collapse;margin-top:8px;}
+th,td{padding:8px;border-bottom:1px dashed rgba(255,255,255,0.03);text-align:left;font-size:14px;}
+.small{font-size:13px;color:var(--muted);}
+.flex{display:flex;gap:8px;align-items:center;}
+.pill{background:rgba(255,255,255,0.03);padding:6px 8px;border-radius:999px;font-size:13px;}
+.toggle{cursor:pointer;padding:6px 10px;border-radius:6px;border:1px solid rgba(255,255,255,0.04);}
+.muted{color:var(--muted);}
+.top-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.mt8{margin-top:8px;}
+.center{display:flex;align-items:center;justify-content:center;}
+a{text-decoration:none;color:inherit;}
+.header-right{display:flex;gap:8px;align-items:center;}
+.tag{background:rgba(255,255,255,0.03);padding:6px 8px;border-radius:6px;font-size:13px;}
+.role-pill{background:rgba(6,182,212,0.12);color:var(--accent);padding:6px 8px;border-radius:6px;font-size:13px;}
+@media(max-width:880px){.grid{grid-template-columns:1fr;}.nav-list{display:flex;overflow:auto}.nav-list li{flex:0 0 auto}}
+  </style>
+</head>
+<body>
+
+<!-- LOGIN & REGISTER (same design) -->
+<div id="loginWrap" class="card" style="max-width:520px;width:100%;">
+  <div id="loginView">
+    <h2 style="margin:0 0 8px 0;">Login</h2>
+    <label>Role</label>
+    <select id="loginRole">
+      <option value="admin">Admin</option>
+      <option value="teacher">Teacher</option>
+      <option value="student">Student</option>
+    </select>
+
+    <label class="mt8">User ID</label>
+    <input id="loginId" type="text" placeholder="Admin: admin • Teacher: T001 • Student: 2023-001">
+
+    <label class="mt8">Password</label>
+    <input id="loginPwd" type="password" placeholder="password">
+
+    <div class="mt8 center"><button id="loginBtn">Login</button></div>
+    <div class="mt8 small muted center">No account? <a href="#" id="goRegister">Register (Admin/Teacher/Student)</a></div>
+    <hr class="mt8" style="border-color: rgba(255,255,255,0.04); margin-top:12px;">
+    <div class="small muted">Default admin: <b>admin</b> / <b>admin123</b>. For teachers/students use registration or sample data.</div>
+  </div>
+
+  <div id="registerView" class="hidden">
+    <h2 style="margin:0 0 8px 0;">Register</h2>
+    <label>Role</label>
+    <select id="regRole">
+      <option value="admin">admin</option>
+      <option value="teacher">Teacher</option>
+      <option value="student">Student</option>
+    </select>
+
+    <label class="mt8">Full name</label>
+    <input id="regName" type="text" placeholder="Full name">
+
+    <label class="mt8">User ID</label>
+    <input id="regId" type="text" placeholder="e.g. T003 or 2024-001">
+
+    <label class="mt8">Password</label>
+    <input id="regPass" type="password" placeholder="password">
+
+    <div class="mt8 center"><button id="registerBtn">Create account</button></div>
+    <div class="mt8 small muted center">Already have account? <a href="#" id="goLogin">Login</a></div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" class="app hidden">
+  <header style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+    <div>
+      <h1 style="margin:0;font-size:18px;">Class Attendance Management</h1>
+      <div class="small muted">Local demo — data in browser</div>
+    </div>
+    <div class="header-right">
+      <div id="welcomeTag" class="tag small">Welcome</div>
+      <div id="roleTag" class="role-pill small">Role</div>
+      <button id="logoutBtn" class="btn-ghost">Logout</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <nav class="card">
+      <ul class="nav-list" id="nav">
+        <!-- nav buttons injected dynamically based on role -->
+      </ul>
+    </nav>
+
+    <main id="main" class="card" style="min-height:60vh;">
+      <!-- dynamic content -->
+    </main>
+  </div>
+
+  <footer style="margin-top:12px;text-align:center;color:var(--muted);font-size:13px">Demo • Data stored in browser localStorage</footer>
+</div>
+
+<script>
+/* -------------------------
+   Storage helpers & keys
+   ------------------------- */
+const DB = {
+  get: k => {
+    try { return JSON.parse(localStorage.getItem(k) || 'null'); }
+    catch(e){ return null; }
+  },
+  set: (k,v) => localStorage.setItem(k, JSON.stringify(v))
+};
+
+const KEYS = {
+  users: 'as_users_v1',     // unified users: {id,name,pass,role} role: admin|teacher|student
+  courses: 'as_courses_v1',
+  records: 'as_records_v1',
+  currentUser: 'as_current_user_v1'
+};
+
+/* -------------------------
+   Seed default admin & sample data
+   ------------------------- */
+function seedDefaults(){
+  // ensure admin exists
+  let users = DB.get(KEYS.users) || [];
+  if(!users.find(u=>u.role==='admin')) {
+    users.push({ id:'admin', name:'Administrator', pass:'admin123', role:'admin' });
+  }
+  DB.set(KEYS.users, users);
+
+  // sample teachers / students / courses if none exist
+  if(!DB.get(KEYS.courses) || !DB.get(KEYS.records)) {
+    const teachers = [
+      { id:'T001', name:'Md Rahim', pass:'123', role:'teacher' },
+      { id:'T002', name:'Ms Naila', pass:'123', role:'teacher' }
+    ];
+    const students = [
+      { id:'2023-001', name:'Arif Rahman', pass:'s1', role:'student', courses:['CSE101'] },
+      { id:'2023-002', name:'Joya Akter', pass:'s2', role:'student', courses:['CSE101'] },
+      { id:'2023-003', name:'Sakib Hossain', pass:'s3', role:'student', courses:['ENG101'] }
+    ];
+    // merge teachers/students into users if missing
+    let users2 = DB.get(KEYS.users) || [];
+    teachers.forEach(t=>{ if(!users2.find(u=>u.id === t.id)) users2.push(t); });
+    students.forEach(s=>{ if(!users2.find(u=>u.id === s.id)) users2.push(s); });
+    DB.set(KEYS.users, users2);
+
+    const courses = [
+      { id:'CSE101', name:'Intro to CSE', dept:'CSE', teacherId:'T001' },
+      { id:'ENG101', name:'English Basics', dept:'ENG', teacherId:'T002' }
+    ];
+    DB.set(KEYS.courses, courses);
+    DB.set(KEYS.records, [
+      { courseId:'CSE101', date:'2025-11-01', present:['2023-001','2023-002'], total:2 },
+      { courseId:'CSE101', date:'2025-11-03', present:['2023-001'], total:2 },
+      { courseId:'ENG101', date:'2025-11-02', present:['2023-003'], total:1 }
+    ]);
+  }
+}
+
+/* -------------------------
+   UI elements
+   ------------------------- */
+const loginWrap = document.getElementById('loginWrap');
+const loginView = document.getElementById('loginView');
+const registerView = document.getElementById('registerView');
+document.getElementById('goRegister').addEventListener('click', e=>{ e.preventDefault(); loginView.classList.add('hidden'); registerView.classList.remove('hidden'); });
+document.getElementById('goLogin').addEventListener('click', e=>{ e.preventDefault(); registerView.classList.add('hidden'); loginView.classList.remove('hidden'); });
+
+/* -------------------------
+   Registration
+   ------------------------- */
+document.getElementById('registerBtn').addEventListener('click', ()=>{
+  const role = document.getElementById('regRole').value;
+  const name = document.getElementById('regName').value.trim();
+  const id = document.getElementById('regId').value.trim();
+  const pass = document.getElementById('regPass').value.trim();
+  if(!name || !id || !pass){ alert('All fields required'); return; }
+  const users = DB.get(KEYS.users) || [];
+  if(users.find(u=>u.id === id)){ alert('User ID already exists'); return; }
+  const user = { id, name, pass, role };
+  users.push(user);
+  DB.set(KEYS.users, users);
+
+  // For students, store their course array separately inside user as `courses` when needed. (optional)
+  if(role === 'student'){ user.courses = user.courses || []; DB.set(KEYS.users, users); }
+
+  alert('Account created. Please login.');
+  registerView.classList.add('hidden'); loginView.classList.remove('hidden');
+  // clear
+  document.getElementById('regName').value=''; document.getElementById('regId').value=''; document.getElementById('regPass').value='';
+});
+
+/* -------------------------
+   Login
+   ------------------------- */
+document.getElementById('loginBtn').addEventListener('click', ()=>{
+  const role = document.getElementById('loginRole').value;
+  const id = document.getElementById('loginId').value.trim();
+  const pass = document.getElementById('loginPwd').value.trim();
+  if(!id || !pass){ alert('Provide credentials'); return; }
+  const users = DB.get(KEYS.users) || [];
+  const user = users.find(u=>u.id === id && u.pass === pass && u.role === role);
+  if(!user){ alert('Invalid credentials or role'); return; }
+  DB.set(KEYS.currentUser, user);
+  openAppFor(user);
+});
+
+/* -------------------------
+   Logout
+   ------------------------- */
+document.getElementById('logoutBtn').addEventListener('click', ()=>{
+  DB.set(KEYS.currentUser, null);
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('loginWrap').classList.remove('hidden');
+  // clear
+  document.getElementById('loginId').value=''; document.getElementById('loginPwd').value='';
+});
+
+/* -------------------------
+   Toast helper
+   ------------------------- */
+function toast(msg){
+  const d = document.createElement('div');
+  d.textContent = msg;
+  d.style.cssText = 'position:fixed;right:20px;bottom:20px;background:#052027;padding:10px 14px;border-radius:8px;box-shadow:0 6px 18px rgba(2,6,23,0.6);';
+  document.body.appendChild(d);
+  setTimeout(()=>d.remove(), 2000);
+}
+
+/* -------------------------
+   App: render nav based on role
+   ------------------------- */
+function openAppFor(user){
+  seedDefaults();
+  document.getElementById('loginWrap').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('welcomeTag').textContent = `Hello, ${user.name} (${user.id})`;
+  document.getElementById('roleTag').textContent = ` ${user.role.toUpperCase()} `;
+  renderNavFor(user.role);
+  // default view per role
+  if(user.role === 'admin') renderView('dashboard');
+  else if(user.role === 'teacher') renderView('teacher_dashboard');
+  else renderView('student_dashboard');
+}
+
+/* build nav items by role */
+function renderNavFor(role){
+  const nav = document.getElementById('nav');
+  nav.innerHTML = '';
+  const addBtn = (label, view, always=false) => {
+    const li = document.createElement('li');
+    const btn = document.createElement('div');
+    btn.className = 'nav-btn' + (nav.querySelectorAll('.nav-btn').length===0 ? ' active' : '');
+    btn.dataset.view = view;
+    btn.textContent = label;
+    btn.onclick = ()=> {
+      document.querySelectorAll('#nav .nav-btn').forEach(x=>x.classList.remove('active'));
+      btn.classList.add('active');
+      renderView(view);
+    };
+    li.appendChild(btn); nav.appendChild(li);
+  };
+
+  if(role === 'admin'){
+    addBtn('Dashboard','dashboard');
+    addBtn('Attendance','attendance');
+    addBtn('Students','students');
+    addBtn('Courses','courses');
+    addBtn('Teachers','teachers');
+    addBtn('Reports','reports');
+    addBtn('Settings','settings');
+  } else if(role === 'teacher'){
+    addBtn('My Dashboard','teacher_dashboard');
+    addBtn('Take Attendance','attendance');
+    addBtn('My Courses','teacher_courses');
+    addBtn('Reports','reports'); // limited
+    addBtn('Profile','profile');
+  } else { // student
+    addBtn('My Dashboard','student_dashboard');
+    addBtn('My Attendance','student_attendance');
+    addBtn('Profile','profile');
+  }
+}
+
+/* -------------------------
+   Main view renderer
+   ------------------------- */
+let lastChart = null;
+function renderView(view){
+  const main = document.getElementById('main');
+  const users = DB.get(KEYS.users) || [];
+  const courses = DB.get(KEYS.courses) || [];
+  const records = DB.get(KEYS.records) || [];
+  const cur = DB.get(KEYS.currentUser);
+
+  // ADMIN DASHBOARD
+  if(view === 'dashboard'){
+    const teachers = users.filter(u=>u.role==='teacher');
+    const students = users.filter(u=>u.role==='student');
+    let html = `<div class="top-row">
+      <div class="pill">Students: ${students.length}</div>
+      <div class="pill">Courses: ${courses.length}</div>
+      <div class="pill">Teachers: ${teachers.length}</div>
+    </div>
+
+    <h3>Attendance (recent records)</h3>
+    <div style="margin-top:8px;">
+      <canvas id="attChart" style="width:100%;height:260px;"></canvas>
+    </div>
+
+    <h3 style="margin-top:12px;">Recent attendance</h3>
+    <div class="mt8"><table id="recentTbl"><tr><th>Date</th><th>Course</th><th>Present</th><th>Total</th></tr></table></div>
+    `;
+    main.innerHTML = html;
+
+    const recent = records.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,7).reverse();
+    const labels = recent.map(r=>r.date);
+    const data = recent.map(r=>r.present.length);
+
+    if(lastChart) lastChart.destroy();
+    const ctx = document.getElementById('attChart').getContext('2d');
+    lastChart = new Chart(ctx, {
+      type: 'bar',
+      data: { labels, datasets: [{ label:'Present', data }] },
+      options: { responsive:true, plugins:{legend:{display:false}}, scales:{ y:{beginAtZero:true,title:{display:true,text:'Students'}} } }
+    });
+
+    const tbl = document.getElementById('recentTbl');
+    if(recent.length === 0) {
+      tbl.innerHTML = '<tr><td colspan="4" class="small muted">No records yet</td></tr>';
+    } else {
+      recent.slice().reverse().forEach(r=>{
+        const c = courses.find(x=>x.id === r.courseId);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${r.date}</td><td>${c ? c.name+' ('+c.id+')' : r.courseId}</td><td>${r.present.length}</td><td>${r.total}</td>`;
+        tbl.appendChild(tr);
+      });
+    }
+  }
+
+  /* -------------------------
+     ATTENDANCE (Admin & Teacher)
+     ------------------------- */
+  if(view === 'attendance'){
+    // Teacher can only take attendance for courses assigned to them
+    let selectable = courses;
+    if(cur.role === 'teacher'){
+      selectable = courses.filter(c=>c.teacherId === cur.id);
+    }
+    let html = `<h2>Take Attendance</h2>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;">
+        <div style="flex:1;min-width:200px;">
+          <label>Course</label>
+          <select id="attCourse"></select>
+        </div>
+        <div style="width:180px;">
+          <label>Date</label>
+          <input id="attDate" type="date" value="${new Date().toISOString().split('T')[0]}">
+        </div>
+        <div class="center"><button id="loadAtt">Load Students</button></div>
+      </div>
+
+      <div id="attArea" class="mt8 hidden">
+        <table id="attTable"><tr><th>ID</th><th>Name</th><th>Status</th></tr></table>
+        <div style="margin-top:8px;display:flex;gap:8px;"><button id="saveAtt">Save Attendance</button><button id="clearAtt" class="btn-ghost">Clear</button></div>
+      </div>
+    `;
+    main.innerHTML = html;
+    const sel = document.getElementById('attCourse');
+    sel.innerHTML = '';
+    if(selectable.length === 0){
+      sel.innerHTML = '<option value="">No courses available</option>';
+    } else {
+      selectable.forEach(c=>{ const o = document.createElement('option'); o.value = c.id; o.textContent = `${c.name} (${c.id})`; sel.appendChild(o); });
+    }
+
+    document.getElementById('loadAtt').addEventListener('click', ()=>{
+      const courseId = sel.value;
+      const date = document.getElementById('attDate').value;
+      if(!courseId){ alert('Select a course'); return; }
+      // students assigned to this course
+      const students = (DB.get(KEYS.users)||[]).filter(u=>u.role==='student' && (u.courses||[]).includes(courseId));
+      const tbl = document.getElementById('attTable');
+      tbl.innerHTML = '<tr><th>ID</th><th>Name</th><th>Status</th></tr>';
+      if(students.length === 0){
+        tbl.innerHTML += `<tr><td colspan="3" class="small muted">No students assigned to this course</td></tr>`;
+      } else {
+        students.forEach(s=>{
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${s.id}</td><td>${s.name}</td><td class="center"><button class="toggle btn-ghost" data-id="${s.id}">Absent</button></td>`;
+          const btn = tr.querySelector('button');
+          btn.addEventListener('click', ()=> { btn.textContent = (btn.textContent === 'Present' ? 'Absent' : 'Present'); });
+          tbl.appendChild(tr);
+        });
+      }
+      document.getElementById('attArea').classList.remove('hidden');
+    });
+
+    document.getElementById('saveAtt').addEventListener('click', ()=>{
+      const courseId = document.getElementById('attCourse').value;
+      const date = document.getElementById('attDate').value;
+      if(!courseId || !date){ alert('Course and date required'); return; }
+      const buttons = document.querySelectorAll('#attTable .toggle');
+      const present = [];
+      buttons.forEach(b=>{ if(b.textContent === 'Present') present.push(b.dataset.id); });
+      let recs = DB.get(KEYS.records) || [];
+      const existingIndex = recs.findIndex(r => r.courseId === courseId && r.date === date);
+      const rec = { courseId, date, present, total: buttons.length };
+      if(existingIndex > -1) recs[existingIndex] = rec; else recs.push(rec);
+      DB.set(KEYS.records, recs);
+      toast('Attendance saved');
+    });
+
+    document.getElementById('clearAtt').addEventListener('click', ()=>{ document.getElementById('attArea').classList.add('hidden'); });
+  }
+
+  /* -------------------------
+     STUDENTS (Admin)
+     ------------------------- */
+  if(view === 'students'){
+    if(cur.role !== 'admin'){ main.innerHTML = '<div class="small muted">Access denied.</div>'; return; }
+    let html = `<h2>Students</h2>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:200px;"><label>Name</label><input id="stuName" type="text"></div>
+        <div style="width:200px;"><label>ID</label><input id="stuId" type="text" placeholder="e.g. 2024-001"></div>
+        <div style="width:200px;"><label>Password</label><input id="stuPass" type="password"></div>
+        <div style="flex:1;min-width:200px;"><label>Assign Courses (ctrl/cmd+click)</label><select id="stuCourses" multiple></select></div>
+        <div class="center"><button id="addStu">Add Student</button></div>
+      </div>
+      <div class="mt8"><table id="stuTable"><tr><th>ID</th><th>Name</th><th>Courses</th><th></th></tr></table></div>
+    `;
+    main.innerHTML = html;
+    const sel = document.getElementById('stuCourses');
+    sel.innerHTML = '';
+    courses.forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = `${c.name} (${c.id})`; sel.appendChild(o); });
+
+    function renderStudents(){
+      const tbl = document.getElementById('stuTable');
+      tbl.innerHTML = '<tr><th>ID</th><th>Name</th><th>Courses</th><th></th></tr>';
+      (DB.get(KEYS.users) || []).filter(u=>u.role==='student').forEach(s=>{
+        const tr = document.createElement('tr');
+        const courseNames = (s.courses || []).map(cid => (courses.find(x=>x.id===cid)?.name || cid)).join(', ');
+        tr.innerHTML = `<td>${s.id}</td><td>${s.name}</td><td>${courseNames}</td>
+          <td>
+            <button class="btn-ghost edit-stu">Edit</button>
+            <button class="btn-ghost del-stu">Delete</button>
+          </td>`;
+        tr.querySelector('.edit-stu').addEventListener('click', ()=>{
+          const td0 = tr.children[0], td1 = tr.children[1], td2 = tr.children[2], td3 = tr.children[3];
+          td0.innerHTML = `<input type="text" value="${s.id}" style="width:120px;">`;
+          td1.innerHTML = `<input type="text" value="${s.name}">`;
+          const sel2 = document.createElement('select'); sel2.multiple = true; sel2.style.width='100%';
+          courses.forEach(c=>{ const o = document.createElement('option'); o.value = c.id; o.textContent = `${c.name} (${c.id})`; if((s.courses||[]).includes(c.id)) o.selected = true; sel2.appendChild(o); });
+          td2.innerHTML = ''; td2.appendChild(sel2);
+          td3.innerHTML = `<button class="btn-ghost save-stu">Save</button> <button class="btn-ghost cancel-stu">Cancel</button>`;
+          tr.querySelector('.save-stu').addEventListener('click', ()=>{
+            const newId = td0.querySelector('input').value.trim();
+            const newName = td1.querySelector('input').value.trim();
+            const selected = Array.from(sel2.selectedOptions).map(o=>o.value);
+            if(!newId || !newName){ alert('ID and name required'); return; }
+            let usersList = DB.get(KEYS.users) || [];
+            const idx = usersList.findIndex(x=>x.id === s.id);
+            if(newId !== s.id && usersList.find(x=>x.id === newId)){ alert('Student ID exists'); return; }
+            usersList[idx] = { id: newId, name: newName, pass: s.pass, role:'student', courses: selected };
+            DB.set(KEYS.users, usersList);
+            renderStudents();
+            toast('Student updated');
+          });
+          tr.querySelector('.cancel-stu').addEventListener('click', renderStudents);
+        });
+
+        tr.querySelector('.del-stu').addEventListener('click', ()=>{
+          if(!confirm(`Delete student ${s.name} (${s.id})?`)) return;
+          let usersList = DB.get(KEYS.users) || [];
+          const idx = usersList.findIndex(x=>x.id === s.id && x.role==='student');
+          if(idx > -1) { usersList.splice(idx,1); DB.set(KEYS.users, usersList); renderStudents(); toast('Student deleted'); }
+        });
+
+        tbl.appendChild(tr);
+      });
+    }
+    renderStudents();
+
+    document.getElementById('addStu').addEventListener('click', ()=>{
+      const id = document.getElementById('stuId').value.trim();
+      const name = document.getElementById('stuName').value.trim();
+      const pass = document.getElementById('stuPass').value || 's123';
+      const selected = Array.from(document.getElementById('stuCourses').selectedOptions).map(o=>o.value);
+      if(!id || !name){ alert('Fill ID and name'); return; }
+      let usersList = DB.get(KEYS.users) || [];
+      if(usersList.find(s=>s.id === id)){ alert('User ID exists'); return; }
+      usersList.push({ id, name, pass , role:'student', courses: selected });
+      DB.set(KEYS.users, usersList);
+      document.getElementById('stuId').value = ''; document.getElementById('stuName').value = ''; document.getElementById('stuPass').value=''; Array.from(document.getElementById('stuCourses').options).forEach(o=>o.selected=false);
+      toast('Student added');
+      renderStudents();
+    });
+  }
+
+  /* -------------------------
+     COURSES (Admin)
+     ------------------------- */
+  if(view === 'courses'){
+    if(cur.role !== 'admin'){ main.innerHTML = '<div class="small muted">Access denied.</div>'; return; }
+    let html = `<h2>Courses</h2>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:200px;"><label>Course Name</label><input id="courseName" type="text"></div>
+        <div style="width:200px;"><label>Course ID</label><input id="courseId" type="text" placeholder="e.g. CSE202"></div>
+        <div style="width:220px;"><label>Assign Teacher</label><select id="courseTeacher"><option value="">-- none --</option></select></div>
+        <div class="center"><button id="addCourse">Add Course</button></div>
+      </div>
+      <div class="mt8"><table id="courseTable"><tr><th>ID</th><th>Name</th><th>Teacher</th><th></th></tr></table></div>
+    `;
+    main.innerHTML = html;
+    const teacherSel = document.getElementById('courseTeacher');
+    teacherSel.innerHTML = '<option value="">-- none --</option>';
+    (DB.get(KEYS.users)||[]).filter(u=>u.role==='teacher').forEach(t => { const o = document.createElement('option'); o.value = t.id; o.textContent = `${t.name} (${t.id})`; teacherSel.appendChild(o); });
+
+    function renderCourses(){
+      const tbl = document.getElementById('courseTable');
+      const coursesList = DB.get(KEYS.courses) || [];
+      const teachersList = (DB.get(KEYS.users)||[]).filter(u=>u.role==='teacher');
+      tbl.innerHTML = '<tr><th>ID</th><th>Name</th><th>Teacher</th><th></th></tr>';
+      coursesList.forEach(c=>{
+        const tr = document.createElement('tr');
+        const teacherName = teachersList.find(t=>t.id===c.teacherId)?.name || '';
+        tr.innerHTML = `<td>${c.id}</td><td>${c.name}</td><td>${teacherName ? teacherName+' ('+c.teacherId+')' : ''}</td>
+          <td>
+            <button class="btn-ghost edit-course">Edit</button>
+            <button class="btn-ghost del-course">Delete</button>
+          </td>`;
+        tr.querySelector('.edit-course').addEventListener('click', ()=>{
+          const td0 = tr.children[0], td1 = tr.children[1], td2 = tr.children[2], td3 = tr.children[3];
+          td0.innerHTML = `<input type="text" value="${c.id}" style="width:120px;">`;
+          td1.innerHTML = `<input type="text" value="${c.name}">`;
+          const sel = document.createElement('select');
+          sel.innerHTML = '<option value="">-- none --</option>';
+          (DB.get(KEYS.users)||[]).filter(u=>u.role==='teacher').forEach(t=>{ const o = document.createElement('option'); o.value = t.id; o.textContent = `${t.name} (${t.id})`; if(t.id === c.teacherId) o.selected = true; sel.appendChild(o); });
+          td2.innerHTML = ''; td2.appendChild(sel);
+          td3.innerHTML = `<button class="btn-ghost save-course">Save</button> <button class="btn-ghost cancel-course">Cancel</button>`;
+          tr.querySelector('.save-course').addEventListener('click', ()=>{ 
+            const newId = td0.querySelector('input').value.trim();
+            const newName = td1.querySelector('input').value.trim();
+            const newTeacher = sel.value || '';
+            if(!newId || !newName){ alert('ID and name required'); return; }
+            let coursesList2 = DB.get(KEYS.courses) || [];
+            const idx = coursesList2.findIndex(x=>x.id === c.id);
+            if(newId !== c.id && coursesList2.find(x=>x.id === newId)){ alert('Course ID exists'); return; }
+            coursesList2[idx] = { id: newId, name: newName, teacherId: newTeacher };
+            DB.set(KEYS.courses, coursesList2);
+            // update students if course id changed
+            if(newId !== c.id){
+              let usersList = DB.get(KEYS.users) || [];
+              usersList = usersList.map(u=> {
+                if(u.role !== 'student') return u;
+                const updated = (u.courses || []).map(cid => cid === c.id ? newId : cid);
+                return { ...u, courses: updated };
+              });
+              DB.set(KEYS.users, usersList);
+            }
+            renderView('courses');
+            toast('Course updated');
+          });
+          tr.querySelector('.cancel-course').addEventListener('click', renderCourses);
+        });
+
+        tr.querySelector('.del-course').addEventListener('click', ()=>{
+          if(!confirm(`Delete course ${c.name} (${c.id})? This will remove the course from students.`)) return;
+          let cl = DB.get(KEYS.courses) || [];
+          const idx = cl.findIndex(x=>x.id === c.id);
+          if(idx > -1){
+            cl.splice(idx,1);
+            DB.set(KEYS.courses, cl);
+            let usersList = DB.get(KEYS.users) || [];
+            usersList = usersList.map(u=> u.role==='student' ? { ...u, courses: (u.courses||[]).filter(cid=>cid !== c.id) } : u);
+            DB.set(KEYS.users, usersList);
+            renderCourses();
+            toast('Course deleted');
+          }
+        });
+
+        tbl.appendChild(tr);
+      });
+    }
+    renderCourses();
+
+    document.getElementById('addCourse').addEventListener('click', ()=>{
+      const id = document.getElementById('courseId').value.trim();
+      const name = document.getElementById('courseName').value.trim();
+      const teacherId = document.getElementById('courseTeacher').value || '';
+      if(!id || !name){ alert('Fill course ID and name'); return; }
+      let cl = DB.get(KEYS.courses) || [];
+      if(cl.find(x=>x.id === id)){ alert('Course ID exists'); return; }
+      cl.push({ id, name, teacherId });
+      DB.set(KEYS.courses, cl);
+      document.getElementById('courseId').value=''; document.getElementById('courseName').value='';
+      toast('Course added');
+      renderView('courses');
+    });
+  }
+
+  /* -------------------------
+     TEACHERS (Admin)
+     ------------------------- */
+  if(view === 'teachers'){
+    if(cur.role !== 'admin'){ main.innerHTML = '<div class="small muted">Access denied.</div>'; return; }
+    let html = `<h2>Teachers</h2>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:200px;"><label>Name</label><input id="teaName" type="text"></div>
+        <div style="width:200px;"><label>ID</label><input id="teaId" type="text" placeholder="e.g. T003"></div>
+        <div style="width:200px;"><label>Password</label><input id="teaPass" type="password"></div>
+        <div class="center"><button id="addTea">Add Teacher</button></div>
+      </div>
+      <div class="mt8"><table id="teaTable"><tr><th>ID</th><th>Name</th><th></th></tr></table></div>
+    `;
+    main.innerHTML = html;
+
+    function renderTeachers(){
+      const tbl = document.getElementById('teaTable');
+      const list = (DB.get(KEYS.users)||[]).filter(u=>u.role==='teacher');
+      tbl.innerHTML = '<tr><th>ID</th><th>Name</th><th></th></tr>';
+      list.forEach(t=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${t.id}</td><td>${t.name}</td>
+          <td>
+            <button class="btn-ghost edit-tea">Edit</button>
+            <button class="btn-ghost del-tea">Delete</button>
+          </td>`;
+        tr.querySelector('.edit-tea').addEventListener('click', ()=>{
+          const td0 = tr.children[0], td1 = tr.children[1], td2 = tr.children[2];
+          td0.innerHTML = `<input type="text" value="${t.id}" style="width:120px;">`;
+          td1.innerHTML = `<input type="text" value="${t.name}">`;
+          td2.innerHTML = `<button class="btn-ghost save-tea">Save</button> <button class="btn-ghost cancel-tea">Cancel</button>`;
+          tr.querySelector('.save-tea').addEventListener('click', ()=>{
+            const newId = td0.querySelector('input').value.trim();
+            const newName = td1.querySelector('input').value.trim();
+            if(!newId || !newName){ alert('ID and name required'); return; }
+            let usersList = DB.get(KEYS.users) || [];
+            const idx = usersList.findIndex(x=>x.id === t.id && x.role==='teacher');
+            if(newId !== t.id && usersList.find(x=>x.id === newId)){ alert('Teacher ID exists'); return; }
+            usersList[idx] = { id: newId, name: newName, pass: t.pass, role:'teacher' };
+            DB.set(KEYS.users, usersList);
+            // update courses to use new teacher id
+            let coursesList = DB.get(KEYS.courses) || [];
+            coursesList = coursesList.map(c => c.teacherId === t.id ? { ...c, teacherId: newId } : c);
+            DB.set(KEYS.courses, coursesList);
+            renderView('teachers');
+            toast('Teacher updated');
+          });
+          tr.querySelector('.cancel-tea').addEventListener('click', renderTeachers);
+        });
+
+        tr.querySelector('.del-tea').addEventListener('click', ()=>{
+          if(!confirm(`Delete teacher ${t.name} (${t.id})? This will unassign them from courses.`)) return;
+          let usersList = DB.get(KEYS.users) || [];
+          const idx = usersList.findIndex(x=>x.id === t.id && x.role==='teacher');
+          if(idx > -1){
+            usersList.splice(idx,1);
+            DB.set(KEYS.users, usersList);
+            let coursesList = DB.get(KEYS.courses) || [];
+            coursesList = coursesList.map(c => c.teacherId === t.id ? { ...c, teacherId: '' } : c);
+            DB.set(KEYS.courses, coursesList);
+            renderTeachers();
+            toast('Teacher deleted');
+          }
+        });
+
+        tbl.appendChild(tr);
+      });
+    }
+    renderTeachers();
+
+    document.getElementById('addTea').addEventListener('click', ()=>{
+      const id = document.getElementById('teaId').value.trim();
+      const name = document.getElementById('teaName').value.trim();
+      const pass = document.getElementById('teaPass').value || 't123';
+      if(!id || !name){ alert('Fill ID and name'); return; }
+      let usersList = DB.get(KEYS.users) || [];
+      if(usersList.find(x=>x.id === id)){ alert('User ID exists'); return; }
+      usersList.push({ id, name, pass, role:'teacher' });
+      DB.set(KEYS.users, usersList);
+      document.getElementById('teaId').value=''; document.getElementById('teaName').value=''; document.getElementById('teaPass').value='';
+      toast('Teacher added');
+      renderView('teachers');
+    });
+  }
+
+  /* -------------------------
+     REPORTS (Admin & limited for Teacher)
+     ------------------------- */
+  if(view === 'reports'){
+    // Teachers can view reports only for their courses
+    let teacherFilter = null;
+    if(cur.role === 'teacher') teacherFilter = cur.id;
+    let html = `<h2>Reports</h2>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;">
+        <div style="flex:1;min-width:200px;"><label>Course</label><select id="repCourse"><option value="">All</option></select></div>
+        <div style="width:180px;"><label>From</label><input id="repFrom" type="date"></div>
+        <div style="width:180px;"><label>To</label><input id="repTo" type="date"></div>
+        <div class="center"><button id="loadRep">Load</button></div>
+      </div>
+
+      <div id="repSummary" class="mt8 pill" style="padding:10px;font-size:14px;"></div>
+
+      <div class="mt8"><table id="repTable"><tr><th>Date</th><th>Course</th><th>Student</th><th>Status</th></tr></table></div>
+      <div class="mt8"><button id="exportRep">Export CSV</button></div>
+    `;
+    main.innerHTML = html;
+    const sel = document.getElementById('repCourse');
+    sel.innerHTML = '<option value="">All</option>';
+    const courseList = DB.get(KEYS.courses) || [];
+    courseList.forEach(c=>{
+      if(teacherFilter && c.teacherId !== teacherFilter) return;
+      const o = document.createElement('option'); o.value = c.id; o.textContent = `${c.name} (${c.id})`; sel.appendChild(o);
+    });
+
+    function renderRep(){
+      const from = document.getElementById('repFrom').value;
+      const to = document.getElementById('repTo').value;
+      const courseId = sel.value;
+      let allRecords = DB.get(KEYS.records) || [];
+      const studentsList = (DB.get(KEYS.users)||[]).filter(u=>u.role==='student');
+      if(teacherFilter) {
+        // only include records of courses taught by this teacher
+        const myCourses = (DB.get(KEYS.courses)||[]).filter(c=>c.teacherId === teacherFilter).map(x=>x.id);
+        allRecords = allRecords.filter(r => myCourses.includes(r.courseId));
+      }
+      let filtered = allRecords.slice();
+      if(courseId) filtered = filtered.filter(r => r.courseId === courseId);
+      if(from) filtered = filtered.filter(r => r.date >= from);
+      if(to) filtered = filtered.filter(r => r.date <= to);
+
+      let totalPresent = 0, totalAbsent = 0;
+      filtered.forEach(r=>{
+        const enrolled = studentsList.filter(s => (s.courses||[]).includes(r.courseId));
+        totalPresent += r.present.length;
+        totalAbsent += Math.max(0, enrolled.length - r.present.length);
+      });
+
+      document.getElementById("repSummary").innerHTML =
+        `Total Present: <b>${totalPresent}</b> &nbsp;&nbsp; | &nbsp;&nbsp; Total Absent: <b>${totalAbsent}</b>`;
+
+      const tbl = document.getElementById('repTable');
+      tbl.innerHTML = '<tr><th>Date</th><th>Course</th><th>Student</th><th>Status</th></tr>';
+      filtered.forEach(r=>{
+        const courseName = (DB.get(KEYS.courses)||[]).find(c=>c.id===r.courseId)?.name || r.courseId;
+        const allStu = studentsList.filter(s => (s.courses||[]).includes(r.courseId));
+        if(allStu.length === 0){
+          const tr = document.createElement('tr'); tr.innerHTML = `<td>${r.date}</td><td>${courseName}</td><td colspan="2" class="small muted">No students assigned to this course</td>`; tbl.appendChild(tr);
+        } else {
+          allStu.forEach(s=>{
+            const status = r.present.includes(s.id) ? 'Present' : 'Absent';
+            const tr = document.createElement('tr'); tr.innerHTML = `<td>${r.date}</td><td>${courseName}</td><td>${s.name} (${s.id})</td><td>${status}</td>`;
+            tbl.appendChild(tr);
+          });
+        }
+      });
+
+      if(filtered.length === 0){
+        tbl.innerHTML = '<tr><td colspan="4" class="small muted">No records for selected filters</td></tr>';
+      }
+    }
+
+    document.getElementById('loadRep').addEventListener('click', renderRep);
+    document.getElementById('exportRep').addEventListener('click', ()=>{
+      const rows = [];
+      document.querySelectorAll('#repTable tr').forEach((tr,i)=>{
+        const cols = Array.from(tr.children).map(td=>td.textContent.trim());
+        if(i===0) rows.push(cols.join(',')); else if(cols.length >= 4) rows.push(cols.join(','));
+      });
+      const csv = rows.join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'attendance_report.csv'; a.click(); URL.revokeObjectURL(url);
+    });
+
+  } // end reports
+
+  /* -------------------------
+     SETTINGS (Admin)
+     ------------------------- */
+  if(view === 'settings'){
+    if(cur.role !== 'admin'){ main.innerHTML = '<div class="small muted">Access denied.</div>'; return; }
+    main.innerHTML = `<h2>Settings</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="loadSample" class="btn-ghost">Load Sample Data</button>
+        <button id="resetData" class="btn-ghost">Reset All Data (clear localStorage)</button>
+      </div>
+      <div class="mt8 small muted">Note: Reset clears all saved data for this demo.</div>
+    `;
+    document.getElementById('loadSample').addEventListener('click', ()=>{ seedDefaults(); toast('Sample data loaded'); renderView('settings'); });
+    document.getElementById('resetData').addEventListener('click', ()=>{ if(!confirm('Clear all data?')) return; localStorage.clear(); toast('All data cleared'); setTimeout(()=> location.reload(), 600); });
+  }
+
+  /* -------------------------
+     TEACHER DASHBOARD (teacher only)
+     ------------------------- */
+  if(view === 'teacher_dashboard'){
+    if(cur.role !== 'teacher'){ main.innerHTML = '<div class="small muted">Access denied.</div>'; return; }
+    const myCourses = (DB.get(KEYS.courses)||[]).filter(c=>c.teacherId === cur.id);
+    let html = `<div class="top-row">
+      <div class="pill">My Courses: ${myCourses.length}</div>
+      <div class="pill">Recent records: ${(DB.get(KEYS.records)||[]).filter(r=>myCourses.map(x=>x.id).includes(r.courseId)).length}</div>
+    </div>
+    <h3>My courses</h3>
+    <div class="mt8"><table><tr><th>ID</th><th>Name</th></tr>${myCourses.map(c=>`<tr><td>${c.id}</td><td>${c.name}</td></tr>`).join('')}</table></div>
+    `;
+    main.innerHTML = html;
+  }
+
+  /* -------------------------
+     TEACHER COURSES (view only)
+     ------------------------- */
+  if(view === 'teacher_courses'){
+    if(cur.role !== 'teacher'){ main.innerHTML = '<div class="small muted">Access denied.</div>'; return; }
+    const myCourses = (DB.get(KEYS.courses)||[]).filter(c=>c.teacherId === cur.id);
+    let html = `<h2>My Courses</h2>
+      <div class="mt8"><table><tr><th>ID</th><th>Name</th></tr>${myCourses.map(c=>`<tr><td>${c.id}</td><td>${c.name}</td></tr>`).join('')}</table></div>
+    `;
+    main.innerHTML = html;
+  }
+
+  /* -------------------------
+     STUDENT DASHBOARD & ATTENDANCE
+     ------------------------- */
+  if(view === 'student_dashboard' || view === 'student_attendance'){
+    if(cur.role !== 'student'){ main.innerHTML = '<div class="small muted">Access denied.</div>'; return; }
+    const myId = cur.id;
+    const allRecords = DB.get(KEYS.records) || [];
+    let rows = '';
+    let total=0, present=0;
+    allRecords.forEach(r=>{
+      if((cur.courses||[]).includes(r.courseId) || true){ // student's own assigned courses used; but if student wasn't assigned, skip rows
+        if((cur.courses||[]).includes(r.courseId)){
+          total++; if(r.present.includes(myId)) present++;
+          rows += `<tr><td>${r.date}</td><td>${(DB.get(KEYS.courses)||[]).find(c=>c.id===r.courseId)?.name || r.courseId} (${r.courseId})</td><td>${r.present.includes(myId)?'Present':'Absent'}</td></tr>`;
+        }
+      }
+    });
+    const percent = total === 0 ? 0 : Math.round((present/total)*100);
+    main.innerHTML = `<h2>My Attendance</h2>
+      <div style="margin-bottom:8px;">Attendance %: <b>${percent}%</b> &nbsp; | &nbsp; Total: ${total} &nbsp; Present: ${present} &nbsp; Absent: ${total-present}</div>
+      <div class="mt8"><table><tr><th>Date</th><th>Course</th><th>Status</th></tr>${rows || '<tr><td colspan="3" class="small muted">No records yet</td></tr>'}</table></div>
+    `;
+  }
+
+  /* -------------------------
+     PROFILE (all roles)
+     ------------------------- */
+  if(view === 'profile'){
+    const u = cur;
+    main.innerHTML = `<h2>Profile</h2>
+      <div style="max-width:520px;">
+        <div><strong>ID:</strong> ${u.id}</div>
+        <div><strong>Name:</strong> ${u.name}</div>
+        <div><strong>Role:</strong> ${u.role}</div>
+        <div class="mt8"><button id="chgPass" class="btn-ghost">Change Password</button></div>
+      </div>
+    `;
+    document.getElementById('chgPass').addEventListener('click', ()=>{
+      const np = prompt('New password (leave blank to cancel)');
+      if(!np) return;
+      let users = DB.get(KEYS.users) || [];
+      const idx = users.findIndex(x=>x.id === u.id && x.role === u.role);
+      if(idx > -1){ users[idx].pass = np; DB.set(KEYS.users, users); toast('Password changed'); }
+    });
+  }
+
+} // end renderView
+
+/* -------------------------
+   Boot
+   ------------------------- */
+(function boot(){
+  seedDefaults();
+  const cur = DB.get(KEYS.currentUser);
+  if(cur && cur.id){
+    openAppFor(cur);
+  } else {
+    document.getElementById('loginWrap').classList.remove('hidden');
+    document.getElementById('app').classList.add('hidden');
+  }
+})();
+</script>
+</body>
+</html>
